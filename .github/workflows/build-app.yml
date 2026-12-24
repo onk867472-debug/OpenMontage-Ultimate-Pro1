@@ -1,1 +1,364 @@
 
+name: OpenMontage Ultimate Pro - App Builder
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Create application source
+        run: |
+          mkdir -p app/src backend
+
+          cat > package.json <<'EOF'
+          {
+            "name": "openmontage-ultimate-pro",
+            "version": "1.0.0",
+            "private": true,
+            "scripts": {
+              "build": "vite build"
+            },
+            "dependencies": {
+              "@capacitor/android": "^7.4.3",
+              "@capacitor/core": "^7.4.3",
+              "@vitejs/plugin-react": "^4.7.0",
+              "vite": "^6.4.1",
+             "devDependencies": {
+  "@capacitor/cli": "^7.4.3",
+  "typescript": "^5.8.3"
+}
+              "react-dom": "^19.1.1",
+              "lucide-react": "^0.468.0"
+            },
+            "devDependencies": {
+              "typescript": "^5.8.3"
+            }
+          }
+          EOF
+
+          cat > index.html <<'EOF'
+          <!doctype html>
+          <html lang="id">
+          <head>
+            <meta charset="UTF-8"/>
+            <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+            <meta name="theme-color" content="#080d1c"/>
+            <title>OpenMontage Ultimate Pro</title>
+          </head>
+          <body>
+            <div id="root"></div>
+            <script type="module" src="/app/src/main.jsx"></script>
+          </body>
+          </html>
+          EOF
+
+          cat > app/src/main.jsx <<'EOF'
+          import React, {useState} from 'react';
+          import {createRoot} from 'react-dom/client';
+          import {
+            Film, Clapperboard, Image, AudioLines,
+            Settings, Plus, Play, Cloud, Sparkles
+          } from 'lucide-react';
+          import './style.css';
+
+          function App() {
+            const [title,setTitle] = useState('');
+            const [prompt,setPrompt] = useState('');
+            const [projects,setProjects] = useState([]);
+            const [status,setStatus] = useState('Siap membuat proyek');
+
+            async function createProject() {
+              if (!title.trim() || !prompt.trim()) {
+                setStatus('Isi judul dan deskripsi video terlebih dahulu.');
+                return;
+              }
+              const project = {
+                title,
+                prompt,
+                created: new Date().toLocaleString()
+              };
+              setProjects(old => [...old,project]);
+              setStatus('Proyek berhasil dibuat di dashboard.');
+              try {
+                const response = await fetch(
+                  import.meta.env.VITE_API_URL + '/projects',
+                  {
+                    method:'POST',
+                    headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify(project)
+                  }
+                );
+                if (!response.ok) throw new Error('API belum tersedia');
+                setStatus('Proyek tersimpan di backend cloud.');
+              } catch {
+                setStatus('Proyek tersimpan di sesi dashboard. Backend cloud belum terhubung.');
+              }
+              setTitle('');
+              setPrompt('');
+            }
+
+            return <main>
+              <header>
+                <div className="brand"><Film/> OPENMONTAGE <span>ULTIMATE PRO</span></div>
+                <div className="cloud"><Cloud size={17}/> VIDEO STUDIO</div>
+              </header>
+              <section className="hero">
+                <div className="eyebrow"><Sparkles size={16}/> AI VIDEO PRODUCTION STUDIO</div>
+                <h1>Turn your ideas<br/><em>into motion.</em></h1>
+                <p>Ruang kerja produksi video, storyboard, dan proyek kreatif Anda.</p>
+              </section>
+              <section className="stats">
+                <article><Clapperboard/><b>{projects.length}</b><small>Proyek sesi ini</small></article>
+                <article><Image/><b>Storyboard</b><small>Perencanaan adegan</small></article>
+                <article><AudioLines/><b>Audio Studio</b><small>Suara dan narasi</small></article>
+              </section>
+              <section className="workspace">
+                <div className="section-title"><h2><Plus/> Buat proyek video</h2></div>
+                <label>Judul proyek</label>
+                <input value={title} onChange={e=>setTitle(e.target.value)}
+                  placeholder="Contoh: Petualangan di Lombok"/>
+                <label>Deskripsi atau ide video</label>
+                <textarea value={prompt} onChange={e=>setPrompt(e.target.value)}
+                  placeholder="Ceritakan video yang ingin Anda produksi..."/>
+                <button onClick={createProject}><Play size={17}/> Buat proyek</button>
+                <p className="status">{status}</p>
+              </section>
+              <section className="workspace">
+                <div className="section-title"><h2><Film/> Daftar proyek</h2></div>
+                {projects.length===0 ? <p className="empty">Belum ada proyek. Buat proyek pertama Anda.</p> :
+                  projects.map((p,i)=><div className="project" key={i}>
+                    <b>{p.title}</b><small>{p.created}</small><p>{p.prompt}</p>
+                  </div>)}
+              </section>
+              <footer><Settings size={15}/> OPENMONTAGE ULTIMATE PRO · WEB & ANDROID</footer>
+            </main>;
+          }
+          createRoot(document.getElementById('root')).render(<App/>);
+          EOF
+
+          cat > app/src/style.css <<'EOF'
+          *{box-sizing:border-box}
+          body{margin:0;background:#080d1c;color:#edf2ff;font-family:Arial,sans-serif}
+          main{max-width:1050px;margin:auto;padding:25px}
+          header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #27334d;padding:12px 0 22px}
+          .brand{font-weight:900;letter-spacing:1px;display:flex;align-items:center;gap:10px}
+          .brand svg{color:#e9b95a}.brand span{color:#e9b95a;font-size:11px}
+          .cloud{font-size:11px;color:#8da5c9;display:flex;gap:7px;align-items:center}
+          .hero{padding:65px 0 35px}
+          .eyebrow{color:#e9b95a;display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:2px}
+          h1{font-size:clamp(42px,8vw,76px);line-height:1.02;margin:20px 0}
+          h1 em{color:#e9b95a;font-style:normal}
+          .hero p,.empty{color:#91a0bd}
+          .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:25px 0}
+          article,.workspace{background:#111a2e;border:1px solid #263550;border-radius:15px;padding:22px}
+          article{display:grid;gap:10px}article svg{color:#e9b95a}article b{font-size:20px}article small{color:#91a0bd}
+          .workspace{margin:18px 0}
+          .section-title h2{display:flex;align-items:center;gap:10px;font-size:19px}
+          .section-title svg{color:#e9b95a}
+          label{display:block;color:#aab8d0;margin:17px 0 8px;font-size:13px}
+          input,textarea{width:100%;padding:14px;background:#080f20;border:1px solid #344361;border-radius:8px;color:white;font:inherit}
+          textarea{min-height:110px;resize:vertical}
+          button{margin-top:18px;background:#e9b95a;color:#101728;font-weight:bold;border:0;border-radius:8px;padding:14px 23px;display:flex;gap:9px;align-items:center;cursor:pointer}
+          .status{font-size:13px;color:#e9b95a}
+          .project{padding:15px 0;border-bottom:1px solid #344361}
+          .project small{display:block;color:#91a0bd;margin-top:7px}
+          .project p{color:#aab8d0}
+          footer{color:#7586a5;font-size:11px;display:flex;gap:8px;padding:25px 0}
+          @media(max-width:600px){main{padding:16px}.stats{grid-template-columns:1fr}.hero{padding-top:40px}.brand span{font-size:9px}}
+          EOF
+
+          cat > backend/main.py <<'EOF'
+          from fastapi import FastAPI
+          from fastapi.middleware.cors import CORSMiddleware
+          from pydantic import BaseModel
+          from datetime import datetime, timezone
+          from uuid import uuid4
+
+          app = FastAPI(title="OpenMontage Ultimate Pro API", version="1.0.0")
+          app.add_middleware(
+              CORSMiddleware,
+              allow_origins=["*"],
+              allow_methods=["*"],
+              allow_headers=["*"],
+          )
+
+          projects = []
+
+          class Project(BaseModel):
+              title: str
+              prompt: str
+              created: str | None = None
+
+          @app.get("/")
+          def home():
+              return {"app":"OpenMontage Ultimate Pro","status":"online"}
+
+          @app.get("/health")
+          def health():
+              return {"status":"healthy"}
+
+          @app.get("/projects")
+          def get_projects():
+              return projects
+
+          @app.post("/projects")
+          def create_project(project: Project):
+              item = {
+                  "id":str(uuid4()),
+                  "title":project.title,
+                  "prompt":project.prompt,
+                  "created":datetime.now(timezone.utc).isoformat(),
+                  "status":"draft"
+              }
+              projects.append(item)
+              return item
+          EOF
+
+          cat > backend/requirements.txt <<'EOF'
+          fastapi>=0.115,<1
+          uvicorn[standard]>=0.30,<1
+          EOF
+
+          cat > render.yaml <<'EOF'
+          services:
+            - type: web
+              name: openmontage-ultimate-pro-api
+              runtime: python
+              plan: free
+              rootDir: backend
+              buildCommand: pip install -r requirements.txt
+              startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+          EOF
+
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.openmontage.ultimatepro",
+            "appName": "OpenMontage Ultimate Pro",
+            "webDir": "dist"
+          }
+          EOF
+
+          cat > .gitignore <<'EOF'
+          node_modules/
+          dist/
+          android/
+          .venv/
+          __pycache__/
+          EOF
+
+          cat > README.md <<'EOF'
+          # OpenMontage Ultimate Pro
+          Web dashboard and Android application foundation.
+          Backend: FastAPI.
+          Web: React + Vite.
+          Android: Capacitor.
+          See render.yaml for cloud backend deployment.
+          EOF
+
+    
+      - name: Install web dependencies
+        run: |
+          npm install
+          npx cap --version
+          npx vite --version
+
+      - name: Build Web App
+        run: npm run build
+
+     
+      - name: Add Android platform
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Verify Android platform
+        run: |
+          test -f android/gradlew
+          test -f android/app/build.gradle
+
+
+      - name: Build Android APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Check backend
+        run: |
+          python -m pip install -r backend/requirements.txt
+          python -m compileall -q backend
+
+      - name: Upload Web App
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenMontage-Web-App
+          path: dist/
+          retention-days: 7
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenMontage-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload complete source
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenMontage-Ultimate-Pro-Source
+          path: |
+            app/
+            backend/
+            
+{
+  "name": "openmontage-ultimate-pro",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "vite build",
+    "android:add": "cap add android",
+    "android:sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "lucide-react": "^0.468.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3",
+    "@vitejs/plugin-react": "^4.7.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.4.1"
+  }
+}
