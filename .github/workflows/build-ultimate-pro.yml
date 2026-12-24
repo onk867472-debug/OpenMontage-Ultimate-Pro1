@@ -324,11 +324,27 @@ jobs:
           path: |
             app/
             backend/
-            package.json
-            package-lock.json
-            index.html
-            capacitor.config.json
-            render.yaml
-            README.md
-          if-no-files-found: warn
-          retention-days: 7
+            
+{
+  "name": "openmontage-ultimate-pro",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "vite build",
+    "android:add": "cap add android",
+    "android:sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "lucide-react": "^0.468.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3",
+    "@vitejs/plugin-react": "^4.7.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.4.1"
+  }
+}
