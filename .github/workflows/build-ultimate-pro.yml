@@ -280,16 +280,27 @@ jobs:
           See render.yaml for cloud backend deployment.
           EOF
 
+    
       - name: Install web dependencies
-        run: npm install
+        run: |
+          npm install
+          npx cap --version
+          npx vite --version
 
       - name: Build Web App
         run: npm run build
 
+     
       - name: Add Android platform
         run: |
           npx cap add android
           npx cap sync android
+
+      - name: Verify Android platform
+        run: |
+          test -f android/gradlew
+          test -f android/app/build.gradle
+
 
       - name: Build Android APK
         working-directory: android
